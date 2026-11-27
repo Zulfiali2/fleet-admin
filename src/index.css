@@ -155,3 +155,6 @@ a:hover { color: var(--accent-ink); }
 @media (max-width: 640px) {
   .main { padding: 20px 16px 40px; }
 }
+
+.sidenav__link { display: block; margin-bottom: 12px; color: #5eead4; font-weight: 600; text-decoration: none; }
+.sidenav__link:hover { color: #99f6e4; text-decoration: underline; }

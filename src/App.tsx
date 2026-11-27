@@ -59,7 +59,10 @@ export default function App() {
             {n.label}
           </button>
         ))}
-        <div className="sidenav__foot">Signed in as Operations Manager<br />Sample data · prototype</div>
+        <div className="sidenav__foot">
+          <a href="#/driver" className="sidenav__link">Open driver app →</a>
+          Signed in as Operations Manager<br />Sample data · prototype
+        </div>
       </nav>
 
       <main className="main">
