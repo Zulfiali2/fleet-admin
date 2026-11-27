@@ -79,10 +79,11 @@
 
 .phone__hello-row { display: flex; justify-content: space-between; align-items: center; }
 .phone__switch { border: 0; background: none; color: var(--nav-muted); font: 600 13px Inter, sans-serif; text-decoration: underline; cursor: pointer; min-height: 32px; padding: 0; }
-.dpick { justify-content: space-between; font: inherit; text-align: left; width: 100%; }
-.dpick .strong { font-weight: 600; font-size: 15px; color: var(--ink); }
 .dform { display: flex; flex-direction: column; gap: 16px; }
 .dchecks:disabled .dchk { opacity: 0.6; }
 .dsummary { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .dsummary div { display: flex; justify-content: space-between; }
 .dsummary div span:first-child { color: var(--muted); }
+.pbtn--link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.pbtn--link:hover { color: #fff; }
+.pbtn--secondary { background: #fff; color: var(--ink); border: 1px solid var(--control-line); }

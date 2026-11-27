@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { api, useAction, useFleet } from './api';
+import { api, useAction, useFleet, type SessionUser } from './api';
 import { DRIVERS, liveHours, type Driver } from './data';
 import { Dashboard } from './screens/Dashboard';
 import { Fleet } from './screens/Fleet';
@@ -21,7 +21,7 @@ const NAV: { id: Screen; label: string; title: string }[] = [
   { id: 'sync', label: 'Odoo sync', title: 'Odoo sync' },
 ];
 
-export default function App() {
+export default function App({ user, onSignOut }: { user: SessionUser; onSignOut: () => void }) {
   const [screen, setScreen] = useState<Screen>('dash');
   const { state, connection, now } = useFleet();
   const action = useAction();
@@ -54,7 +54,9 @@ export default function App() {
         ))}
         <div className="sidenav__foot">
           <a href="#/driver" className="sidenav__link">Open driver app →</a>
-          Signed in as Operations Manager<br />Sample data · prototype
+          Signed in as {user.name}
+          <button type="button" className="sidenav__signout" onClick={onSignOut}>Sign out</button>
+          <span className="sidenav__note">Sample data · prototype</span>
         </div>
       </nav>
 

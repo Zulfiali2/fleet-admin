@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '../components/ui';
-import { api, useAction, useFleet } from '../api';
+import { api, useAction, useFleet, type SessionUser } from '../api';
 import { DRIVERS, HOURS_LIMIT, fmtHours, liveHours, money, type FleetState, type Tone, type Trip } from '../data';
 import './driver.css';
 
@@ -8,7 +8,6 @@ type Tab = 'today' | 'history' | 'documents';
 
 const CHECKS = ['Load is covered and secured', 'Load stays within vehicle size', 'Vehicle check done (tyres, lights)'];
 const STATUS: Record<Trip['status'], Tone> = { Assigned: 'mute', Loading: 'warn', 'In progress': 'info', Completed: 'ok' };
-const DRIVER_KEY = 'fleet.driver';
 
 function greeting() {
   const h = new Date().getHours();
@@ -31,55 +30,11 @@ function currentTrip(state: FleetState, driver: string): Trip | undefined {
   return mine.filter((t) => t.endedAt).sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!))[0];
 }
 
-function readDriver() {
-  try {
-    const name = localStorage.getItem(DRIVER_KEY);
-    return DRIVERS.some((d) => d.name === name) ? name : null;
-  } catch {
-    return null;
-  }
+export default function DriverApp({ user, onSignOut }: { user: SessionUser; onSignOut: () => void }) {
+  return <Signed driver={user.driver ?? user.name} onSignOut={onSignOut} />;
 }
 
-function saveDriver(name: string | null) {
-  try {
-    if (name) localStorage.setItem(DRIVER_KEY, name);
-    else localStorage.removeItem(DRIVER_KEY);
-  } catch {
-    /* private mode: stays signed in for this visit only */
-  }
-}
-
-export default function DriverApp() {
-  const [me, setMe] = useState<string | null>(readDriver);
-  const choose = (name: string | null) => {
-    saveDriver(name);
-    setMe(name);
-  };
-  return me ? <Signed driver={me} onSwitch={() => choose(null)} /> : <Picker onPick={choose} />;
-}
-
-/** Stand-in for driver sign-in: pick who is using this phone. */
-function Picker({ onPick }: { onPick: (name: string) => void }) {
-  return (
-    <div className="phone">
-      <header className="phone__head">
-        <div className="phone__hello">Driver app</div>
-        <div className="phone__who">Who's driving?</div>
-      </header>
-      <div className="phone__body">
-        <div className="dnote">Choose your name. This phone remembers it until you switch.</div>
-        {DRIVERS.map((d) => (
-          <button key={d.name} type="button" className="dchk dpick" onClick={() => onPick(d.name)}>
-            <span className="strong">{d.name}</span>
-            <span className="dnote">{d.vehicle}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Signed({ driver: name, onSwitch }: { driver: string; onSwitch: () => void }) {
+function Signed({ driver: name, onSignOut }: { driver: string; onSignOut: () => void }) {
   const { state, connection, now } = useFleet(1000);
   const action = useAction();
   const [tab, setTab] = useState<Tab>('today');
@@ -88,7 +43,7 @@ function Signed({ driver: name, onSwitch }: { driver: string; onSwitch: () => vo
   const [toll, setToll] = useState('');
   const [receipt, setReceipt] = useState<File | null>(null);
 
-  const profile = DRIVERS.find((d) => d.name === name)!;
+  const profile = DRIVERS.find((d) => d.name === name) ?? { name, vehicle: '—', hours: 0 };
   const trip = state ? currentTrip(state, name) : undefined;
   const expense = trip && state?.expenses.find((e) => e.trip === trip.id);
   const hours = state ? liveHours(state, name, now) : profile.hours;
@@ -109,7 +64,7 @@ function Signed({ driver: name, onSwitch }: { driver: string; onSwitch: () => vo
       <header className="phone__head">
         <div className="phone__hello-row">
           <span className="phone__hello">{greeting()}</span>
-          <button type="button" className="phone__switch" onClick={onSwitch}>Not {name.split(' ')[0]}?</button>
+          <button type="button" className="phone__switch" onClick={onSignOut}>Sign out</button>
         </div>
         <div className="phone__who">{name} · {profile.vehicle}</div>
         <div className="phone__hours">

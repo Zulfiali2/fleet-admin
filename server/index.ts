@@ -6,6 +6,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleApi } from './api.ts';
+import { demoMode, loadUsers } from './auth.ts';
 
 const DIST = resolve(fileURLToPath(new URL('../dist', import.meta.url)));
 const PORT = Number(process.env.PORT ?? 8787);
@@ -17,6 +18,16 @@ const TYPES: Record<string, string> = {
 if (!existsSync(join(DIST, 'index.html'))) {
   console.error('[fleet] dist/ not found. Run `npm run build` first.');
   process.exit(1);
+}
+
+const accounts = loadUsers();
+if (!accounts.some((u) => u.role === 'manager' && u.active && (!u.demo || demoMode()))) {
+  console.warn('[fleet] No manager account can sign in yet. Create one:\n        npm run users -- add-manager <username> "<Full name>"');
+}
+if (accounts.some((u) => u.demo)) {
+  console.warn(demoMode()
+    ? '[fleet] WARNING: demo accounts with known passwords are enabled (FLEET_ALLOW_DEMO=1).'
+    : '[fleet] Demo accounts exist but are blocked in production. Remove them: npm run users -- remove-demo');
 }
 
 createServer(async (req, res) => {
