@@ -3,7 +3,7 @@ import type { SyncEntry } from '../data';
 
 const failed = (l: SyncEntry) => l.status.startsWith('Failed');
 
-export function OdooSync({ log, onRetry }: { log: SyncEntry[]; onRetry: (index: number) => void }) {
+export function OdooSync({ log, busy, onRetry }: { log: SyncEntry[]; busy: boolean; onRetry: (index: number) => void }) {
   const ok = log.filter((l) => l.status === 'Success').length;
   const bad = log.filter(failed).length;
   const rows = log.map((l, i) => ({ ...l, i }));
@@ -28,7 +28,7 @@ export function OdooSync({ log, onRetry }: { log: SyncEntry[]; onRetry: (index: 
               header: '',
               cell: (l) =>
                 failed(l) ? (
-                  <button type="button" className="btn btn--secondary" onClick={() => onRetry(l.i)}>Retry now</button>
+                  <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => onRetry(l.i)}>Retry now</button>
                 ) : null,
             },
           ]}

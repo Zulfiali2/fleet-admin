@@ -1,38 +1,44 @@
 import { Badge, Card, DataTable, Stat } from '../components/ui';
-import { DRIVERS, FLEET, HOURS_LIMIT, HOURS_WARN, daysTo, fmtHours, tripTone, type SyncEntry, type Tone, type Trip } from '../data';
+import { FLEET, HOURS_LIMIT, HOURS_WARN, TRIPS, daysTo, fmtHours, tripTone, type Driver, type FleetState, type Tone } from '../data';
 
-interface Alert { tag: string; tone: Tone; text: string }
+interface Alert { tag: string; tone: Tone; text: string; onOpen?: () => void }
 
-function buildAlerts(log: SyncEntry[]): Alert[] {
+function buildAlerts(state: FleetState, drivers: Driver[], openBilling: () => void): Alert[] {
   const alerts: Alert[] = [];
-  DRIVERS.filter((d) => d.hours >= HOURS_WARN).forEach((d) =>
+  const pending = state.expenses.filter((e) => e.status === 'Pending approval').length;
+  if (pending) {
+    alerts.push({ tag: 'Expenses', tone: 'warn', text: `${pending} driver expense claim${pending > 1 ? 's' : ''} waiting for your approval.`, onOpen: openBilling });
+  }
+  drivers.filter((d) => d.hours >= HOURS_WARN).forEach((d) =>
     alerts.push({
       tag: 'Hours',
       tone: d.hours >= HOURS_LIMIT ? 'bad' : 'warn',
       text: `${d.name} has driven ${fmtHours(d.hours)} today${d.hours >= HOURS_LIMIT ? ': no new trips until rest.' : ': near the 9-hour limit.'}`,
     }),
   );
-  DRIVERS.filter((d) => daysTo(d.licence) <= 45).forEach((d) =>
+  drivers.filter((d) => daysTo(d.licence) <= 45).forEach((d) =>
     alerts.push({ tag: 'Licence', tone: 'warn', text: `${d.name}'s driving licence expires ${d.licence} (${daysTo(d.licence)} days).` }),
   );
-  DRIVERS.filter((d) => daysTo(d.permit) <= 45).forEach((d) =>
+  drivers.filter((d) => daysTo(d.permit) <= 45).forEach((d) =>
     alerts.push({ tag: 'Permit', tone: 'warn', text: `${d.name}'s professional driving permit expires ${d.permit}.` }),
   );
   const regSoon = FLEET.filter((v) => daysTo(v.registration) <= 45).length;
   alerts.push({ tag: 'Vehicles', tone: 'warn', text: `${regSoon} vehicle registrations expire within 45 days.` });
-  const failed = log.filter((l) => l.status.startsWith('Failed')).length;
+  const failed = state.log.filter((l) => l.status.startsWith('Failed')).length;
   if (failed) alerts.push({ tag: 'Odoo', tone: 'bad', text: `${failed} record failed to sync to Odoo and is waiting for retry.` });
   return alerts;
 }
 
-export function Dashboard({ trips, log, extraTrips, onOpenDispatch }: {
-  trips: Trip[];
-  log: SyncEntry[];
-  extraTrips: number;
+export function Dashboard({ state, drivers, onOpenDispatch, onOpenBilling }: {
+  state: FleetState;
+  drivers: Driver[];
   onOpenDispatch: () => void;
+  onOpenBilling: () => void;
 }) {
-  const alerts = buildAlerts(log);
+  const { trips } = state;
+  const alerts = buildAlerts(state, drivers, onOpenBilling);
   const running = trips.filter((t) => t.status !== 'Completed').length;
+  const extraTrips = Math.max(0, trips.length - TRIPS.length);
 
   return (
     <>
@@ -49,7 +55,10 @@ export function Dashboard({ trips, log, extraTrips, onOpenDispatch }: {
             {alerts.map((a, i) => (
               <div className="alert" key={i}>
                 <Badge tone={a.tone}>{a.tag}</Badge>
-                <div className="alert__text">{a.text}</div>
+                <div className="alert__text">
+                  {a.text}
+                  {a.onOpen && <> <button type="button" className="linkbtn" onClick={a.onOpen}>Review</button></>}
+                </div>
               </div>
             ))}
           </div>

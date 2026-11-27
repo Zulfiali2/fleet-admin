@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { BILLS, SYNC_LOG, TRIPS, type Bill, type SyncEntry, type Trip } from './data';
+import { useMemo, useState } from 'react';
+import { api, useAction, useFleet } from './api';
+import { DRIVERS, liveHours, type Driver } from './data';
 import { Dashboard } from './screens/Dashboard';
 import { Fleet } from './screens/Fleet';
 import { Drivers } from './screens/Drivers';
@@ -20,24 +21,16 @@ const NAV: { id: Screen; label: string; title: string }[] = [
   { id: 'sync', label: 'Odoo sync', title: 'Odoo sync' },
 ];
 
-const nowHHMM = () => new Date().toTimeString().slice(0, 5);
-
 export default function App() {
   const [screen, setScreen] = useState<Screen>('dash');
-  const [trips, setTrips] = useState<Trip[]>(TRIPS);
-  const [bills, setBills] = useState<Bill[]>(BILLS);
-  const [log, setLog] = useState<SyncEntry[]>(SYNC_LOG);
+  const { state, connection, now } = useFleet();
+  const action = useAction();
 
-  const createTrip = (t: Omit<Trip, 'id'>) =>
-    setTrips((prev) => [{ ...t, id: `TR-${1049 + prev.length - TRIPS.length}` }, ...prev]);
-
-  const sendBill = (no: string) => {
-    setBills((prev) => prev.map((b) => (b.no === no ? { ...b, status: 'Sent to Odoo' } : b)));
-    setLog((prev) => [{ time: nowHHMM(), record: `Invoice ${no}`, direction: 'App → Odoo (account.move)', status: 'Success' }, ...prev]);
-  };
-
-  const retrySync = (index: number) =>
-    setLog((prev) => prev.map((l, i) => (i === index ? { ...l, status: 'Success', time: nowHHMM() } : l)));
+  // Driving hours include any trip a driver is running in the app right now.
+  const drivers: Driver[] = useMemo(
+    () => (state ? DRIVERS.map((d) => ({ ...d, hours: liveHours(state, d.name, now) })) : DRIVERS),
+    [state, now],
+  );
 
   const title = NAV.find((n) => n.id === screen)!.title;
 
@@ -72,20 +65,44 @@ export default function App() {
             <div className="page-head__meta">Friday 27 November 2026 · 80 vehicles · 50 staff</div>
           </div>
           <div className="chips">
+            {connection === 'offline' && <span className="chip chip--bad" role="status">Server offline · reconnecting</span>}
             <span className="chip chip--accent">Odoo connected</span>
             <span className="chip">Hosted in UAE</span>
           </div>
         </header>
 
-        {screen === 'dash' && (
-          <Dashboard trips={trips} log={log} extraTrips={trips.length - TRIPS.length} onOpenDispatch={() => setScreen('trips')} />
+        {action.error && (
+          <div className="callout callout--bad banner" role="alert">
+            {action.error}
+            <button type="button" className="banner__close" aria-label="Dismiss" onClick={action.clearError}>×</button>
+          </div>
         )}
-        {screen === 'fleet' && <Fleet />}
-        {screen === 'drivers' && <Drivers />}
-        {screen === 'trips' && <Trips trips={trips} onCreate={createTrip} />}
-        {screen === 'map' && <LiveMap />}
-        {screen === 'billing' && <Billing bills={bills} onSend={sendBill} />}
-        {screen === 'sync' && <OdooSync log={log} onRetry={retrySync} />}
+
+        {!state ? (
+          <div className="card fine">{connection === 'offline' ? 'Cannot reach the server. Is it running?' : 'Loading…'}</div>
+        ) : (
+          <>
+            {screen === 'dash' && (
+              <Dashboard state={state} drivers={drivers} onOpenDispatch={() => setScreen('trips')} onOpenBilling={() => setScreen('billing')} />
+            )}
+            {screen === 'fleet' && <Fleet />}
+            {screen === 'drivers' && <Drivers drivers={drivers} />}
+            {screen === 'trips' && (
+              <Trips trips={state.trips} drivers={drivers} busy={action.busy} onCreate={(t) => action.run(() => api.createTrip(t))} />
+            )}
+            {screen === 'map' && <LiveMap />}
+            {screen === 'billing' && (
+              <Billing
+                bills={state.bills}
+                expenses={state.expenses}
+                busy={action.busy}
+                onSend={(no) => action.run(() => api.sendBill(no))}
+                onApprove={(id) => action.run(() => api.approveExpense(id))}
+              />
+            )}
+            {screen === 'sync' && <OdooSync log={state.log} busy={action.busy} onRetry={(i) => action.run(() => api.retrySync(i))} />}
+          </>
+        )}
       </main>
     </div>
   );

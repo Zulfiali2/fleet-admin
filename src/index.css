@@ -158,3 +158,9 @@ a:hover { color: var(--accent-ink); }
 
 .sidenav__link { display: block; margin-bottom: 12px; color: #5eead4; font-weight: 600; text-decoration: none; }
 .sidenav__link:hover { color: #99f6e4; text-decoration: underline; }
+
+.chip--bad { background: #fee2e2; color: #991b1b; }
+.banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; font-size: 14px; }
+.banner__close { border: 0; background: transparent; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; min-width: 32px; min-height: 32px; }
+.linkbtn { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.btn--secondary:disabled { opacity: 0.5; cursor: not-allowed; }

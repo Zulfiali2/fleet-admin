@@ -1,5 +1,5 @@
 import { Badge, Card, DataTable } from '../components/ui';
-import { DRIVERS, HOURS_LIMIT, HOURS_WARN, expiryTone, fmtHours, hoursStatus, hoursTone } from '../data';
+import { HOURS_LIMIT, HOURS_WARN, expiryTone, fmtHours, hoursStatus, hoursTone, type Driver } from '../data';
 
 const barColor = (h: number) => (h >= HOURS_LIMIT ? 'var(--red)' : h >= HOURS_WARN ? 'var(--amber)' : 'var(--accent)');
 
@@ -14,14 +14,14 @@ export function HoursBar({ hours }: { hours: number }) {
   );
 }
 
-export function Drivers() {
+export function Drivers({ drivers }: { drivers: Driver[] }) {
   return (
     <Card>
       <p className="note">
         Driving hours count from trips and GPS. From 1 Jan 2027 UAE law allows at most 9 hours of driving in 24 hours: warning at 8, no new trips at 9.
       </p>
       <DataTable
-        rows={DRIVERS}
+        rows={drivers}
         rowKey={(d) => d.name}
         columns={[
           { header: 'Driver', cell: (d) => d.name, strong: true },

@@ -71,10 +71,14 @@ export interface Trip {
   driver: string;
   km: number;
   status: TripStatus;
+  load?: string;
+  pickup?: string; // HH:MM
+  startedAt?: string; // ISO, set when the driver starts the trip in the app
+  endedAt?: string; // ISO, set when the driver ends the trip in the app
 }
 
 export const TRIPS: Trip[] = [
-  { id: 'TR-1048', customer: 'Demo Cement Co.', from: 'Jebel Ali Port', to: 'Dubai Industrial City', vehicle: 'J 48213', driver: 'Rashid M.', km: 42, status: 'In progress' },
+  { id: 'TR-1048', customer: 'Demo Cement Co.', from: 'Jebel Ali Port', to: 'Dubai Industrial City', vehicle: 'J 48213', driver: 'Rashid M.', km: 42, status: 'Assigned', load: '18 t cement', pickup: '21:30' },
   { id: 'TR-1047', customer: 'Sample Steel Trading', from: 'Al Quoz', to: 'Mussafah, Abu Dhabi', vehicle: 'K 77315', driver: 'Faisal H.', km: 128, status: 'In progress' },
   { id: 'TR-1046', customer: 'Demo Cement Co.', from: 'Jebel Ali Port', to: 'Al Qusais', vehicle: 'L 31540', driver: 'Suresh K.', km: 51, status: 'Loading' },
   { id: 'TR-1045', customer: 'Northline Builders (demo)', from: 'DIP', to: 'Sharjah Industrial Area', vehicle: 'J 90412', driver: 'Tariq N.', km: 47, status: 'Completed' },
@@ -113,6 +117,36 @@ export const SYNC_LOG: SyncEntry[] = [
   { time: '21:30', record: 'Fuel bill EXP-0388 (K 77315)', direction: 'App → Odoo (vendor bill)', status: 'Failed: Odoo timeout' },
   { time: '21:12', record: 'Customer Demo Aggregates LLC', direction: 'Odoo → App (res.partner)', status: 'Success' },
 ];
+
+export type ExpenseStatus = 'Pending approval' | 'Approved';
+
+export interface Expense {
+  id: string; // EXP-0389 …
+  trip: string;
+  driver: string;
+  vehicle: string;
+  fuel: number;
+  toll: number;
+  receipt?: string; // stored file name, served at /api/receipts/<id>
+  status: ExpenseStatus;
+  submittedAt: string;
+}
+
+/** Everything the admin panel and driver app share, as served by GET /api/state. */
+export interface FleetState {
+  trips: Trip[];
+  bills: Bill[];
+  log: SyncEntry[];
+  expenses: Expense[];
+  hours: Record<string, number>; // driver name → hours driven today, excluding a trip still running
+}
+
+/** Hours driven today including the trip currently running, if any. */
+export function liveHours(state: Pick<FleetState, 'trips' | 'hours'>, driver: string, now = Date.now()): number {
+  const base = state.hours[driver] ?? 0;
+  const running = state.trips.find((t) => t.driver === driver && t.status === 'In progress' && t.startedAt);
+  return running ? base + Math.max(0, now - Date.parse(running.startedAt!)) / 36e5 : base;
+}
 
 export const PLACES = ['Jebel Ali Port', 'Jebel Ali Free Zone', 'Al Quoz', 'DIP', 'Dubai Industrial City', 'Dubai South', 'Al Qusais', 'Sharjah Industrial Area', 'Mussafah, Abu Dhabi', 'Hatta Quarry'];
 export const CUSTOMERS = ['Demo Cement Co.', 'Sample Steel Trading', 'Northline Builders (demo)', 'Demo Aggregates LLC'];
